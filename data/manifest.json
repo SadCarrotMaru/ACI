@@ -1,0 +1,62 @@
+[
+  {
+    "image": "edges_00",
+    "category": "edges",
+    "sha256": "026aa6cdd796f91afd62bb0430a0232ee286288e98a562d655af38273387fd63"
+  },
+  {
+    "image": "edges_01",
+    "category": "edges",
+    "sha256": "874a5eb3602551c8969e8cfcc237b968ebeb0b17139695357cace0b9be2639fa"
+  },
+  {
+    "image": "edges_02",
+    "category": "edges",
+    "sha256": "0a49b19b6dbcf7f5c15af40b89b0de0014b542b2da47fb17315a3e5b22f69923"
+  },
+  {
+    "image": "edges_03",
+    "category": "edges",
+    "sha256": "949dd024f514a3ef71afe4a09fa257113af44bd0e6d1787bd50519404f9e2543"
+  },
+  {
+    "image": "texture_00",
+    "category": "texture",
+    "sha256": "b92311e410f5ad4aa6534105bde3162871750af43781927f73cfa6ee16f66203"
+  },
+  {
+    "image": "texture_01",
+    "category": "texture",
+    "sha256": "c86ee11a64f5d92609a23817c16c4a6d5ca34c8cd36ea0674281495833c5ee2c"
+  },
+  {
+    "image": "texture_02",
+    "category": "texture",
+    "sha256": "d3a7dedcc53ef9bf00278d00545e28fe392b78a46061de4cc882c34ae3707dfe"
+  },
+  {
+    "image": "texture_03",
+    "category": "texture",
+    "sha256": "616c525d88b24f918fa030b5ef73e9fd4634268f6c0e8f6271fd9e1cc70edd04"
+  },
+  {
+    "image": "scene_00",
+    "category": "scene",
+    "sha256": "f8b46defd02904c3ea1badfef1dfc85e7b07b7e386a5ab778546d86a36837b0a"
+  },
+  {
+    "image": "scene_01",
+    "category": "scene",
+    "sha256": "ad5b7067cccfe21a6be3f10367a88d34aaa6d1b80c277ab0e293483d60d3adff"
+  },
+  {
+    "image": "scene_02",
+    "category": "scene",
+    "sha256": "6b854cccfaf38e3626fe27d1ec9ff0b15af21b9c104325f0f7c80a96dcb0bb8c"
+  },
+  {
+    "image": "scene_03",
+    "category": "scene",
+    "sha256": "9e3e876ccca215f4a45ff5a6300f11af23e69d7997a9f1e3cd5f24bf1fba9a0b"
+  }
+]

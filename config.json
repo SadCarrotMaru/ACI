@@ -1,0 +1,19 @@
+{
+  "seed": 20261119,
+  "width": 960,
+  "height": 540,
+  "variants_per_category": 4,
+  "scales": [0.5, 0.6666666666666666],
+  "warmups": 2,
+  "repetitions": 7,
+  "methods": [
+    {"id": "bilinear", "label": "Biliniar", "kind": "bilinear", "amount": 0.0},
+    {"id": "bicubic", "label": "Bicubic", "kind": "bicubic", "amount": 0.0},
+    {"id": "lanczos4", "label": "Lanczos-4", "kind": "lanczos4", "amount": 0.0},
+    {"id": "usm025", "label": "Bicubic + USM 0,25", "kind": "usm", "amount": 0.25},
+    {"id": "usm050", "label": "Bicubic + USM 0,50", "kind": "usm", "amount": 0.5},
+    {"id": "usm100", "label": "Bicubic + USM 1,00", "kind": "usm", "amount": 1.0},
+    {"id": "adaptive050", "label": "Bicubic + adaptiv 0,50", "kind": "adaptive", "amount": 0.5},
+    {"id": "adaptive_no_clip", "label": "Adaptiv fara limitare", "kind": "adaptive_no_clip", "amount": 0.5}
+  ]
+}

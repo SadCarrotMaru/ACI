@@ -1,0 +1,9 @@
+# Preserve publisher bytes for the SHA-256 checks in Surse_asseturi_M3.csv.
+ClarityLab/Assets/Models/**/*.obj -text
+ClarityLab/Assets/Models/**/*.mtl -text
+ClarityLab/Assets/Models/**/*.txt -text
+*.png binary
+*.jpg binary
+*.ttf binary
+*.pdf binary
+*.pptx binary

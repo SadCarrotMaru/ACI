@@ -1,0 +1,7 @@
+Unity 6000.3.28f1
+NVIDIA GeForce RTX 4070
+Direct3D 11.0 [level 11.1]
+AMD Ryzen 5 7600 6-Core Processor 
+Windows 11  (10.0.26300)
+PC | Linear | 1920x1080 | FSR sharpness 0.5 | VSync off | FrameTiming: True
+2026-12-17T11:11:11.2569594Z

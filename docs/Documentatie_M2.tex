@@ -1,0 +1,440 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{fontspec}
+\usepackage[romanian]{babel}
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\setmainfont{TeX Gyre Termes}
+\setmathfont{TeX Gyre Termes Math}
+\usepackage{microtype}
+\usepackage{graphicx}
+\graphicspath{{../results/figures/}{results/figures/}}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage[section]{placeins}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{xurl}
+\usepackage[unicode,hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Păstrarea clarității vizuale în randarea jocurilor la rezoluție redusă},
+  pdfauthor={Brabete Marius; Cranganu Denisa},
+  pdfsubject={Comparație experimentală între interpolare și accentuarea detaliilor}
+}
+\urlstyle{same}
+\setlist[itemize]{nosep,leftmargin=*}
+\setlength{\parskip}{0.35em}
+\setlength{\emergencystretch}{1.5em}
+\renewcommand{\arraystretch}{1.15}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\addto\captionsromanian{
+  \renewcommand{\abstractname}{Rezumat}
+  \renewcommand{\refname}{Referințe}
+  \renewcommand{\figurename}{Figura}
+  \renewcommand{\tablename}{Tabelul}
+}
+
+\title{\textbf{Păstrarea clarității vizuale în randarea jocurilor la rezoluție redusă}\\[0.4em]
+  \large Comparație între tehnici de mărire a rezoluției și accentuare a detaliilor}
+\author{Brabete Marius \and Cranganu Denisa}
+\date{19 noiembrie 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Randarea la rezoluție redusă poate diminua costul etapelor dependente de
+numărul de pixeli, dar reconstrucția introduce neclaritate și artefacte
+în jurul marginilor. Studiul compară interpolarea biliniară, bicubică și
+Lanczos-4, bicubica urmată de accentuarea detaliilor prin USM, precum și
+o euristică adaptivă bazată pe contrastul local. Evaluarea utilizează
+imagini sintetice originale, metrici de fidelitate și măsurători repetate
+ale timpului de procesare pe CPU.
+
+Accentuarea moderată îmbunătățește fidelitatea pe setul testat, în timp ce
+intensitatea excesivă o reduce. Varianta adaptivă rămâne sub cele mai bune
+metode de referință și necesită mai mult timp. Clasamentul depinde de
+scară, metrică și conținut. Concluziile se referă la imagini statice și
+la implementarea CPU evaluată.
+\end{abstract}
+
+\noindent\textbf{Cuvinte-cheie:} reconstrucție; claritate vizuală;
+accentuarea detaliilor; evaluare reproductibilă.
+
+\section{Introducere}
+Reducerea rezoluției interne a unui joc scade numărul de fragmente și
+volumul unor operații de postprocesare. Câștigul total depinde și de
+geometrie, memorie și logica jocului. Tema a fost motivată de o discuție
+comunitară despre rezoluție și performanță~\cite{reddit}; analiza se
+bazează pe documentație tehnică și experimente.
+
+Mărirea rezoluției reconstruiește o grilă de afișare mai densă dintr-o
+imagine cu mai puține eșantioane. Accentuarea detaliilor modifică
+contrastul local. O margine mai contrastantă poate părea mai clară,
+chiar dacă eroarea față de referință crește. Fidelitatea, aspectul
+perceptual și costul de procesare trebuie evaluate separat.
+
+\subsection{Întrebări de cercetare}
+\begin{itemize}
+  \item Ce compromis între fidelitate și cost oferă metodele spațiale?
+  \item Când îmbunătățește accentuarea detaliilor calitatea și când introduce erori?
+  \item Ce avantaj oferă adaptarea la contrastul local față de o intensitate fixă?
+\end{itemize}
+
+\subsection{Contribuțiile proiectului}
+Proiectul oferă un set de imagini originale, un protocol cu intrări
+identice și o comparație reproductibilă. Contribuția experimentală
+include evaluarea unei reguli adaptive simple și analiza separată a
+intensității accentuării și a limitării locale.
+
+\section{Metode existente și analiza SOTA}
+Metodele spațiale, temporale și învățate folosesc informații și bugete
+diferite. Tabelul~\ref{tab:sota} sintetizează aceste familii;
+compararea lor necesită condiții experimentale comparabile.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Metode existente și relevanța lor pentru experiment.}
+\label{tab:sota}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.20\linewidth}YY@{}}
+\toprule
+\textbf{Metode} & \textbf{Mecanism} & \textbf{Evaluare și limite} \\
+\midrule
+Biliniar, bicubic, Lanczos~\cite{opencv}
+& Interpolare deterministă cu suport local.
+& Măsurate pe aceleași intrări; pot introduce neclaritate sau oscilații lângă margini. \\
+\href{https://gpuopen.com/fidelityfx-superresolution/}{FSR 1}~\cite{fsr1}
+& Reconstrucție orientată pe muchii și accentuare adaptivă.
+& Analiză documentară; reconstrucție spațială a unui singur cadru. \\
+\href{https://gpuopen.com/fidelityfx-cas/}{CAS}~\cite{cas}
+& Accentuare reglată după contrastul local.
+& Analiză documentară; euristica evaluată aici este o metodă distinctă. \\
+\href{https://gpuopen.com/fidelityfx-superresolution-2/}{FSR 2}~\cite{fsr2}
+& Culoare, adâncime, vectori de mișcare și istoric temporal.
+& Necesită integrare în motor și tratarea istoricului invalid. \\
+\href{https://developer.nvidia.com/rtx/dlss}{DLSS} /
+\href{https://gpuopen.com/amd-fsr-upscaling/}{AMD FSR}~\cite{dlss,fsrml}
+& Reconstrucție învățată integrată în fluxul de randare.
+& Analiză documentară; integrare și hardware compatibil. \\
+\href{https://arxiv.org/abs/2108.10257}{SwinIR} /
+\href{https://arxiv.org/abs/2107.10833}{Real-ESRGAN}~\cite{swinir,realesrgan}
+& Transformere pentru restaurare, respectiv degradări sintetice și învățare adversarială.
+& Repere pentru metodele învățate; fidelitatea și aspectul perceptual pot diferi. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+SwinIR utilizează transformere pentru restaurare, iar Real-ESRGAN
+abordează degradări necunoscute. Detaliile generate plauzibil pot diferi
+de textura originală. Aceste lucrări sunt repere metodologice pentru
+restaurarea imaginilor.
+
+DLSS și AMD FSR urmăresc reconstrucția neurală și stabilitatea temporală.
+Generarea de cadre reprezintă o funcție separată, cu propriile implicații
+asupra latenței și artefactelor. Experimentul de față evaluează metode
+spațiale; compararea directă cu soluțiile moderne rămâne limitată de
+absența unei evaluări FSR/CAS în același protocol.
+
+\section{Metoda propusă și arhitectura}
+Generatorul produce referințe HR, iar degradarea creează intrări LR
+comune tuturor metodelor. Reconstrucția produce aceeași rezoluție țintă.
+Evaluatorul compară rezultatele cu referința HR și măsoară costul de
+procesare. Referința este accesibilă doar etapei de evaluare.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Etapele fluxului experimental.}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\textbf{Etapă} & \textbf{Operație} \\
+\midrule
+Date & Generare procedurală a imaginilor HR și păstrarea configurației. \\
+Degradare & Reducere HR $\rightarrow$ LR prin \texttt{INTER\_AREA}, urmată de cuantizare RGB8. \\
+Reconstrucție & Interpolare, accentuare opțională și saturare RGB. \\
+Evaluare & PSNR, SSIM, eroare pe muchii și timpi CPU. \\
+Analiză & Comparații vizuale și evaluarea compromisului calitate--cost. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Metoda de referință și accentuarea detaliilor}
+Fie $L$ imaginea redusă și $B=U(L)$ rezultatul bicubic, saturat în
+$[0,1]$. Luma codificată este
+\begin{equation}
+Y'=0{,}2126R'+0{,}7152G'+0{,}0722B'.
+\end{equation}
+Detaliul se obține ca diferență față de versiunea netezită:
+\begin{equation}
+D=Y'-G_{\sigma}(Y'), \qquad Y'_u=Y'+\alpha D.
+\end{equation}
+Filtrul gaussian are $\sigma=1$ și suport $5\times5$. USM adaugă aceeași
+corecție $Y'_u-Y'$ fiecărui canal RGB, apoi saturează rezultatul în
+$[0,1]$. Sunt testate intensitățile $\alpha\in\{0{,}25;0{,}50;1{,}00\}$.
+Pentru $\alpha=0$, rezultatul coincide cu interpolarea bicubică.
+
+\subsection{Regula adaptivă și evaluarea componentelor}
+Pentru fiecare pixel se calculează minimul $m$ și maximul $M$ ale
+componentei $Y'$ într-o vecinătate $3\times3$. Contrastul local și
+câștigul sunt
+\begin{equation}
+r=M-m, \qquad g=\frac{\alpha}{1+8r}.
+\end{equation}
+Ținta adaptivă este
+\begin{equation}
+Y'_a=\operatorname{clip}(Y'+gD,m,M).
+\end{equation}
+Regula atenuează accentuarea în regiunile deja contrastante și limitează
+ținta locală. Oscilațiile introduse anterior de interpolare pot rămâne
+vizibile. Constanta de contrast, intensitatea și vecinătățile sunt fixate
+în configurație.
+
+Varianta adaptivă fără limitare păstrează câștigul $g$ și elimină doar
+limitarea la intervalul $[m,M]$. Saturarea RGB finală este comună tuturor
+metodelor. Reconstrucția folosește \texttt{float32}, filtrarea utilizează
+extensie reflectată, iar acumulările principale ale metricilor folosesc
+\texttt{float64}.
+
+\section{Configurarea experimentală}
+\begin{table}[htbp]
+\centering\small
+\caption{Configurația experimentului.}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\textbf{Element} & \textbf{Configurație} \\
+\midrule
+Set de date & 12 imagini originale de $960\times540$: muchii, texturi și scene geometrice. \\
+Referințe HR & Desenare la rezoluție dublă și reducere prin \texttt{INTER\_AREA}; PNG RGB8. \\
+Intrări LR & $480\times270$ și $640\times360$, cu aceeași metodă de reducere și cuantizare RGB8. \\
+Reconstrucție & Ieșire $960\times540$ pentru toate cele opt configurații. \\
+Cronometrare & Două încălziri și șapte măsurători; ordine permutată determinist. \\
+Mediu & AMD Ryzen 5 7600, Windows, Python și OpenCV; un fir CPU, OpenCL dezactivat. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Setul include diagonale, cercuri, text mic, frecvențe spațiale crescătoare,
+texturi și grile perspectivale. Scenele sunt desenate procedural.
+Elementele asemănătoare interfețelor servesc drept ținte de test.
+Reducerea unei referințe existente este un model simplificat al randării
+la rezoluție mică; într-un motor, nivelurile de detaliu și efectele de
+ecran pot avea comportamente diferite.
+
+\subsection{Metrici și convenții}
+PSNR se calculează pe toate canalele RGB și toți pixelii, în intervalul
+$[0,1]$:
+\begin{equation}
+\operatorname{PSNR}=-10\log_{10}(\operatorname{MSE}).
+\end{equation}
+SSIM~\cite{ssim} se calculează pe $Y'$, cu fereastră gaussiană
+$11\times11$, $\sigma=1{,}5$, momente populaționale,
+$C_1=0{,}01^2$ și $C_2=0{,}03^2$. Conturul de cinci pixeli este exclus
+pentru suport valid. Evaluarea operează direct la rezoluția țintă, în
+domeniul codificat al imaginii. Convențiile de contur sunt fixe pentru
+fiecare metrică și identice între metode.
+
+Eroarea MAE pe muchii utilizează o mască derivată din referință.
+Norma gradientului Sobel $3\times3$, normalizat cu $1/8$, trebuie să
+depășească $0{,}10$. În mască se calculează media
+$|Y'_{\mathrm{HR}}-Y'_{\mathrm{rec}}|$. Acesta este un diagnostic auxiliar
+al erorilor locale. Toate scorurile utilizează rezultatul cuantizat
+RGB8, corespunzător imaginilor salvate.
+
+\subsection{Cronometrare și agregare}
+Cronometrarea acoperă exclusiv interpolarea, accentuarea detaliilor și
+saturarea RGB. Timpul raportat este mediana medianelor pe imagini.
+PSNR reprezintă media scorurilor individuale în dB. Dispersia și
+măsurătorile brute sunt păstrate alături de rezultate.
+
+Parametrii sunt stabiliți înaintea evaluării. O selecție ulterioară a
+parametrilor necesită scene distincte pentru calibrare și test.
+Configurația și fișierul de mediu păstrează versiunile bibliotecilor și
+parametrii experimentului.
+
+\section{Rezultate preliminare}
+\subsection{Fidelitate și cost}
+Tabelele~\ref{tab:half} și~\ref{tab:two-thirds} prezintă mediile pe set
+pentru configurațiile principale. Valorile mai mari ale PSNR și SSIM
+indică fidelitate mai bună, iar un timp mai mic indică procesare mai rapidă.
+
+\begin{table}[htbp]
+\centering
+\caption{Rezultate la scara 50\%.}
+\label{tab:half}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Metodă} & \textbf{PSNR (dB)} & \textbf{SSIM} & \textbf{Timp median (ms)} \\
+\midrule
+Biliniar & 28,17 & 0,9343 & 0,50 \\
+Bicubic & 30,49 & 0,9591 & 0,82 \\
+Lanczos-4 & 31,45 & 0,9613 & 2,80 \\
+USM $\alpha=0{,}50$ & 31,27 & 0,9645 & 5,45 \\
+Adaptiv $\alpha=0{,}50$ & 30,86 & 0,9621 & 7,10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Rezultate la scara 66,7\%, cu aceeași rezoluție de ieșire.}
+\label{tab:two-thirds}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Metodă} & \textbf{PSNR (dB)} & \textbf{SSIM} & \textbf{Timp median (ms)} \\
+\midrule
+Biliniar & 30,54 & 0,9630 & 0,60 \\
+Bicubic & 33,62 & 0,9802 & 0,91 \\
+Lanczos-4 & 33,86 & 0,9810 & 3,31 \\
+USM $\alpha=0{,}50$ & 34,90 & 0,9849 & 5,47 \\
+Adaptiv $\alpha=0{,}50$ & 34,45 & 0,9831 & 7,05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La scara mai mică, Lanczos are cel mai bun PSNR dintre configurațiile
+principale, iar USM moderat are cel mai bun SSIM. USM îmbunătățește
+bicubicul pe imaginile testate, cu un cost suplimentar de procesare.
+La scara mai mare, USM moderat depășește Lanczos la PSNR.
+
+Varianta adaptivă îmbunătățește bicubicul, dar rămâne sub USM moderat
+la fidelitate și necesită mai mult timp. Rezultatele favorizează USM
+moderat în raport cu această euristică. Avantajul Lanczos față de
+bicubic este mai evident pe texturi decât pe muchii sau scene;
+compoziția setului influențează astfel clasamentul.
+
+\subsection{Comparație vizuală}
+Figura~\ref{fig:comparison} folosește aceeași regiune în toate imaginile.
+Biliniarul atenuează structurile fine, iar metodele cu suport mai larg și
+accentuarea detaliilor modifică atât contrastul, cât și profilul marginilor.
+Exemplul ilustrează tipuri de artefacte; evaluarea perceptuală generală
+necesită mai multe scene și observatori.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{comparison.png}
+\caption{Același decupaj din \texttt{scene\_00}, la scara 50\%.
+Liniile fine, halourile și pierderea detaliilor sunt vizibile în regiuni
+aliniate, afișate fără netezire suplimentară.}
+\label{fig:comparison}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{quality_cost.png}
+\caption{PSNR mediu și costul median al reconstrucției pe CPU,
+la scara 50\%.}
+\label{fig:cost}
+\end{figure}
+
+\subsection{Influența parametrilor și rezultate negative}
+Tabelul~\ref{tab:ablation} izolează intensitatea accentuării și efectul
+limitării locale. Intensitatea mare reduce PSNR la ambele scări, chiar
+sub bicubic. Amplificarea erorilor și halourile contrabalansează astfel
+reducerea neclarității.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Influența intensității și a limitării locale. Bicubicul corespunde lui $\alpha=0$.}
+\label{tab:ablation}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Configurație} & \textbf{PSNR 50\%} & \textbf{PSNR 66,7\%} & \textbf{SSIM 50\%} \\
+\midrule
+Bicubic & 30,49 & 33,62 & 0,9591 \\
+USM $\alpha=0{,}25$ & 31,09 & 35,00 & 0,9629 \\
+USM $\alpha=0{,}50$ & 31,27 & 34,90 & 0,9645 \\
+USM $\alpha=1{,}00$ & 30,38 & 32,39 & 0,9619 \\
+Adaptiv $\alpha=0{,}50$ & 30,86 & 34,45 & 0,9621 \\
+Adaptiv fără limitare & 30,95 & 34,65 & 0,9618 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+PSNR și SSIM pot favoriza intensități diferite. Alegerea finală necesită
+un criteriu declarat și un set separat de calibrare. Eliminarea limitării
+locale crește PSNR și reduce ușor SSIM. Diferențele rămân exploratorii,
+fără teste de semnificație statistică.
+
+Testele automate verifică metricile în cazuri cunoscute, limitele
+ieșirilor, echivalența cu bicubicul la intensitate zero și respingerea
+intrărilor invalide.
+
+\section{Discuție și limite}
+\paragraph{Validitate externă.}
+Concluziile privesc un set mic de imagini sintetice statice. Generalizarea
+necesită scene reale și evaluarea stabilității în mișcare.
+
+\paragraph{Modelul degradării.}
+Reducerea unei imagini existente modelează doar o parte din efectele
+randării la rezoluție mică. Într-un motor pot varia nivelurile de detaliu,
+umbrele și efectele de ecran.
+
+\paragraph{Metrici și percepție.}
+PSNR și SSIM descriu fidelitatea față de referință. Claritatea percepută
+și artefactele temporale necesită criterii complementare și o evaluare
+cu utilizatori.
+
+\paragraph{Performanță.}
+Timpii reflectă implementarea Python/CPU, costul bibliotecilor și
+variațiile sistemului. O analiză a performanței unui joc trebuie să
+măsoare întregul flux de randare și reconstrucție pe hardware-ul țintă.
+
+\section{Concluzii}
+Accentuarea moderată îmbunătățește fidelitatea pe setul testat, iar
+intensitatea mare introduce erori. Lanczos favorizează PSNR la scara mai
+mică, în timp ce USM moderat favorizează SSIM. Regula adaptivă rămâne
+sub USM și necesită mai mult timp. Alegerea metodei depinde de conținut,
+metrică și cost. Validarea pe scene reale și în mișcare este esențială
+pentru extinderea acestor concluzii.
+
+\begin{thebibliography}{10}
+\small
+\bibitem{ssim}
+Z.~Wang, A.~C.~Bovik, H.~R.~Sheikh și E.~P.~Simoncelli.
+\emph{Image Quality Assessment: From Error Visibility to Structural Similarity}.
+IEEE Transactions on Image Processing, 13(4), 600--612, 2004.
+\url{https://www.cns.nyu.edu/~lcv/ssim/}.
+
+\bibitem{opencv}
+OpenCV. \emph{Geometric Image Transformations: resize și InterpolationFlags}.
+Documentație tehnică, seria 4.x.
+\url{https://docs.opencv.org/4.x/da/d54/group__imgproc__transform.html}.
+
+\bibitem{fsr1}
+AMD GPUOpen. \emph{FidelityFX Super Resolution 1: EASU și RCAS}.
+\url{https://gpuopen.com/fidelityfx-superresolution/}.
+
+\bibitem{cas}
+AMD GPUOpen. \emph{FidelityFX Contrast Adaptive Sharpening}.
+\url{https://gpuopen.com/fidelityfx-cas/}.
+
+\bibitem{fsr2}
+AMD GPUOpen. \emph{FidelityFX Super Resolution 2}.
+\url{https://gpuopen.com/fidelityfx-superresolution-2/}.
+
+\bibitem{dlss}
+NVIDIA. \emph{NVIDIA DLSS}.
+\url{https://developer.nvidia.com/rtx/dlss}.
+
+\bibitem{fsrml}
+AMD GPUOpen. \emph{AMD FSR Upscaling}.
+\url{https://gpuopen.com/amd-fsr-upscaling/}.
+
+\bibitem{swinir}
+J.~Liang, J.~Cao, G.~Sun, K.~Zhang, L.~Van~Gool și R.~Timofte.
+\emph{SwinIR: Image Restoration Using Swin Transformer}.
+arXiv:2108.10257, 2021.
+\url{https://arxiv.org/abs/2108.10257}.
+
+\bibitem{realesrgan}
+X.~Wang, L.~Xie, C.~Dong și Y.~Shan.
+\emph{Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data}.
+arXiv:2107.10833, 2021.
+\url{https://arxiv.org/abs/2107.10833}.
+
+\bibitem{reddit}
+r/gamedev. \emph{Can I increase game performance by down scaling its resolution?}
+Discuție comunitară, 2024.
+\url{https://www.reddit.com/r/gamedev/comments/19c3o65/can_i_increase_game_performance_by_down_scaling/}.
+\end{thebibliography}
+
+\noindent{\small Surse online consultate la 19 noiembrie 2026.}
+\end{document}
